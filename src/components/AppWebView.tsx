@@ -596,6 +596,10 @@ const AppWebView = forwardRef<AppWebViewHandle, AppWebViewProps>(
                 // 화면 push마다 history.pushState가 쌓이므로 켜면 ① WKWebView 스냅샷 흰 화면이 재발하고
                 // ② 좌측 엣지 스와이프에 네이티브 백과 웹 cupertino 전환이 동시에 반응한다.
                 allowsBackForwardNavigationGestures={false}
+                // 엣지 스와이프 백 중 세로 드래그 성분이 WKWebView 바깥 스크롤뷰 러버밴드로 새어
+                // 뷰 전체가 위아래로 딸려 움직인다. 문서 스크롤은 안 쓰므로(화면별 paperContent
+                // 스크롤) 꺼도 부작용 없다. iOS 전용 prop — 화면 안 리스트 자체 바운스는 유지된다.
+                bounces={false}
                 {...USER_AGENT_PROPS}
                 injectedJavaScriptBeforeContentLoaded={bootstrapJs}
                 onMessage={handleWebViewMessage}
