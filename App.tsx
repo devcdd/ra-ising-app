@@ -70,12 +70,18 @@ const ROUTES = [
 function App() {
   const [index, setIndex] = useState(0);
   const [routes] = useState(ROUTES);
-  // 탭바 숨김은 두 입력의 OR: ① 비-탭 라우트(상세/로그인 등) ② 풀스크린 커버(SET_TAB_BAR, 인페이지 모달 포함).
+  // 탭바 숨김은 세 입력의 OR: ① 비-탭 라우트(상세/로그인 등) ② 지도 탭(항상 몰입) ③ 인페이지 풀스크린 커버(SET_TAB_BAR).
   const [routeHidden, setRouteHidden] = useState(false);
-  const [coverHidden, setCoverHidden] = useState(false);
-  const tabBarHidden = routeHidden || coverHidden;
+  // 커버 상태는 탭별로 보관한다 — 탭별 WebView가 상주(언마운트 안 됨)하므로 단일 불리언이면 지도에서 켠 커버가
+  // 다른 탭으로 전환해도 안 꺼져 그 탭까지 바가 숨는다. 렌더에서 포커스된 탭의 값만 읽는다.
+  const [immersiveByTab, setImmersiveByTab] = useState<Partial<Record<TabKey, boolean>>>({});
   const indexRef = useRef(index);
   indexRef.current = index;
+
+  const activeTabKey = ROUTES[index].key as TabKey;
+  // 지도 탭은 진입 즉시(웹 SET_TAB_BAR를 기다리지 않고) 바를 숨겨 첫 진입 깜빡임을 없앤다.
+  const coverHidden = activeTabKey === 'map' || Boolean(immersiveByTab[activeTabKey]);
+  const tabBarHidden = routeHidden || coverHidden;
 
   // 각 탭 WebView 핸들 — OAuth 딥링크 복귀 시 해당 탭 WebView를 콜백 경로로 보내기 위함.
   const webViewRefs = useRef<Partial<Record<TabKey, AppWebViewHandle | null>>>(
@@ -103,13 +109,13 @@ function App() {
     [],
   );
 
-  // 풀스크린 커버(SET_TAB_BAR) → 전역 탭바 숨김. 포커스된 탭의 보고만 반영.
+  // 인페이지 풀스크린 커버(SET_TAB_BAR) → 탭별 커버 상태 갱신. 소유 탭 키로 보관하고 렌더에서 포커스된 탭 값만 읽으므로,
+  // 배경 탭의 보고가 현재 탭 바를 건드리지 않는다(상주 WebView에서 커버가 다른 탭으로 새지 않게).
   const handleImmersiveChange = useCallback(
     (sourceKey: string, hidden: boolean) => {
-      if (sourceKey !== ROUTES[indexRef.current].key) {
-        return;
-      }
-      setCoverHidden(hidden);
+      setImmersiveByTab((prev) =>
+        prev[sourceKey as TabKey] === hidden ? prev : { ...prev, [sourceKey]: hidden },
+      );
     },
     [],
   );
