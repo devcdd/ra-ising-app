@@ -234,6 +234,8 @@ function App() {
     <TabView
       navigationState={{ index, routes }}
       onIndexChange={handleIndexChange}
+      // 선택 탭 틴트. 웹 브랜드 오렌지(--color-orange, raising-client index.css:22)와 동일 값 유지.
+      tabBarActiveTintColor="#ff5e00"
       tabBarHidden={tabBarHidden}
       renderScene={({ route }) => (
         <AppWebView
