@@ -34,6 +34,8 @@ final class SheetDrag: NSObject, UIGestureRecognizerDelegate {
         }
     }
 
+    private var stageView: UIView?
+
     /// 손잡이 위 지도 쪽으로 더 받는 거리. 웹 시트는 overflow가 잘려서 시트 밖을 손잡이로 넓힐 수 없다
     private static let reachAbove: CGFloat = 16
     /// 위로 끝까지 끌고 고무줄로 더 당겨도 밑이 비지 않게 그림 밑에 깔아 두는 바탕의 여유
@@ -145,13 +147,17 @@ final class SheetDrag: NSObject, UIGestureRecognizerDelegate {
         clip.addSubview(shot)
         cover.addSubview(clip)
         // 웹이 시트를 상한까지 펼치는 순간이 보이지 않게 시트 위쪽 화면을 그림으로 덮어 둔다.
-        let backdrop = webView.resizableSnapshotView(
-            from: CGRect(x: 0, y: 0, width: width, height: layout.top), afterScreenUpdates: false, withCapInsets: .zero)
+        // 그림은 웹뷰 위의 따로 된 칸에 얹는다. 웹뷰 안에 얹으면 펼친 시트를 뜰 때 그 그림까지 같이 찍힌다.
+        guard let stage = stage(over: webView) else { return false }
+        // 밑에 깐 지도까지 담아야 해서 웹뷰가 아니라 그 부모에서 뜬다.
+        let backdrop = stage.superview?.resizableSnapshotView(
+            from: stage.convert(CGRect(x: 0, y: 0, width: width, height: layout.top), to: stage.superview),
+            afterScreenUpdates: false, withCapInsets: .zero)
         if let backdrop {
             backdrop.frame = CGRect(x: 0, y: 0, width: width, height: layout.top)
-            webView.addSubview(backdrop)
+            stage.addSubview(backdrop)
         }
-        webView.addSubview(cover)
+        stage.addSubview(cover)
 
         let start = touchStart ?? pan.location(in: webView)
         let drag = Drag(layout: layout, cover: cover, held: Task {
@@ -171,21 +177,27 @@ final class SheetDrag: NSObject, UIGestureRecognizerDelegate {
         let call = "window.__RAISING_BRIDGE__?.sheetDrag?.(phase, params)"
         let params: [String: Any] = ["x": start.x, "y": start.y, "expand": true]
         guard await page.asksWeb(call, arguments: ["phase": "begin", "params": params], timeout: 0.3) else { return false }
-        if let full = await snapshotWeb(CGRect(x: 0, y: layout.bottom - layout.highest, width: clip.bounds.width, height: layout.highest)) {
-            let view = UIImageView(image: full)
-            view.frame = CGRect(x: 0, y: 0, width: clip.bounds.width, height: layout.highest)
-            clip.addSubview(view)
+        let fullRect = CGRect(x: 0, y: layout.bottom - layout.highest, width: clip.bounds.width, height: layout.highest)
+        if let full = webView?.resizableSnapshotView(from: fullRect, afterScreenUpdates: true, withCapInsets: .zero) {
+            full.frame = CGRect(origin: .zero, size: fullRect.size)
+            clip.addSubview(full)
             shot.removeFromSuperview()
         }
         return await page.asksWeb(call, arguments: ["phase": "hide", "params": [String: Any]()], timeout: 0.3)
     }
 
-    /// 웹 문서만 그림으로 뜬다. 웹뷰 위에 얹은 그림과 밑에 깐 지도는 담기지 않는다
-    private func snapshotWeb(_ rect: CGRect) async -> UIImage? {
-        guard let webView else { return nil }
-        let configuration = WKSnapshotConfiguration()
-        configuration.rect = rect
-        return try? await webView.takeSnapshot(configuration: configuration)
+    /// 웹뷰와 같은 자리에 겹친, 손가락을 받지 않는 칸. takeSnapshot은 화면에 보이는 그대로를 찍어서 쓰지 않는다
+    private func stage(over webView: WKWebView) -> UIView? {
+        if let stage = stageView, stage.superview === webView.superview {
+            stage.frame = webView.frame
+            return stage
+        }
+        guard let parent = webView.superview else { return nil }
+        let stage = UIView(frame: webView.frame)
+        stage.isUserInteractionEnabled = false
+        parent.insertSubview(stage, aboveSubview: webView)
+        stageView = stage
+        return stage
     }
 
     private func cancelPan() {
