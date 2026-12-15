@@ -144,13 +144,18 @@ final class SheetDrag: NSObject, UIGestureRecognizerDelegate {
         shot.frame = CGRect(origin: .zero, size: sheetRect.size)
         clip.addSubview(shot)
         cover.addSubview(clip)
+        // 웹이 시트를 상한까지 펼치는 순간이 보이지 않게 시트 위쪽 화면을 그림으로 덮어 둔다.
+        let backdrop = webView.resizableSnapshotView(
+            from: CGRect(x: 0, y: 0, width: width, height: layout.top), afterScreenUpdates: false, withCapInsets: .zero)
+        if let backdrop {
+            backdrop.frame = CGRect(x: 0, y: 0, width: width, height: layout.top)
+            webView.addSubview(backdrop)
+        }
         webView.addSubview(cover)
 
         let start = touchStart ?? pan.location(in: webView)
-        let params: [String: Any] = ["x": start.x, "y": start.y]
         let drag = Drag(layout: layout, cover: cover, held: Task {
-            await page.asksWeb("window.__RAISING_BRIDGE__?.sheetDrag?.(phase, params)",
-                               arguments: ["phase": "begin", "params": params], timeout: 0.3)
+            await self.hideSheet(layout: layout, start: start, page: page, clip: clip, shot: shot, backdrop: backdrop)
         })
         self.drag = drag
         Task {
@@ -158,6 +163,29 @@ final class SheetDrag: NSObject, UIGestureRecognizerDelegate {
             if await drag.held.value == false, self.drag === drag, !drag.isSettling { self.cancelPan() }
         }
         return true
+    }
+
+    /// 웹에 시트를 숨기게 한다. 그 전에 상한까지 펼친 모습을 그림으로 떠서, 위로 늘릴 때 드러나는 리스트가 비어 보이지 않게 한다
+    private func hideSheet(layout: Layout, start: CGPoint, page: TabPageController, clip: UIView, shot: UIView, backdrop: UIView?) async -> Bool {
+        defer { backdrop?.removeFromSuperview() }
+        let call = "window.__RAISING_BRIDGE__?.sheetDrag?.(phase, params)"
+        let params: [String: Any] = ["x": start.x, "y": start.y, "expand": true]
+        guard await page.asksWeb(call, arguments: ["phase": "begin", "params": params], timeout: 0.3) else { return false }
+        if let full = await snapshotWeb(CGRect(x: 0, y: layout.bottom - layout.highest, width: clip.bounds.width, height: layout.highest)) {
+            let view = UIImageView(image: full)
+            view.frame = CGRect(x: 0, y: 0, width: clip.bounds.width, height: layout.highest)
+            clip.addSubview(view)
+            shot.removeFromSuperview()
+        }
+        return await page.asksWeb(call, arguments: ["phase": "hide", "params": [String: Any]()], timeout: 0.3)
+    }
+
+    /// 웹 문서만 그림으로 뜬다. 웹뷰 위에 얹은 그림과 밑에 깐 지도는 담기지 않는다
+    private func snapshotWeb(_ rect: CGRect) async -> UIImage? {
+        guard let webView else { return nil }
+        let configuration = WKSnapshotConfiguration()
+        configuration.rect = rect
+        return try? await webView.takeSnapshot(configuration: configuration)
     }
 
     private func cancelPan() {
