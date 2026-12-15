@@ -19,6 +19,7 @@ final class TabPageController: UIViewController {
     private unowned let shell: ShellTabBarController
     private(set) var webView: ShellWebView?
     private var nativeMap: NativeMap?
+    private var sheetDrag: SheetDrag?
     private var loadingView: UIView?
     private var errorView: UIView?
     private var isLoaded = false
@@ -293,6 +294,14 @@ final class TabPageController: UIViewController {
         return map
     }
 
+    func sheetDragger() -> SheetDrag? {
+        guard let webView else { return nil }
+        if let sheetDrag { return sheetDrag }
+        let drag = SheetDrag(webView: webView, page: self)
+        sheetDrag = drag
+        return drag
+    }
+
 
     private func showLoading() {
         guard loadingView == nil else { return }
@@ -380,6 +389,7 @@ extension TabPageController: WKNavigationDelegate {
         // 새 문서에는 앞 화면을 깔아 줄 함수가 아직 없다. 웹이 nav.state를 다시 보낼 때까지 밀지 않는다.
         allowsSwipeBack = false
         hasSentInsetsOnRoute = false
+        sheetDrag?.reset()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

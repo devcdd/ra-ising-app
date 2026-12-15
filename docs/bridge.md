@@ -179,6 +179,7 @@ invoke('tabs.set', {
 | `tabs.set` | 위 "탭바" | `{ ok }` |
 | `nav.slideIn`, `nav.slideBack` | 없음 | `{ moved }`. iOS만. 아래 "화면이 들어오고 나가는 움직임" |
 | `map.show`, `map.hide`, `map.sprites`, `map.markers`, `map.select`, `map.location`, `map.camera` | 아래 "네이티브 지도" | |
+| `sheet.handle` | 아래 "지도 시트 손잡이" | `{ ok }`. iOS만 |
 
 method가 아닌 기능 이름이다.
 
@@ -308,11 +309,44 @@ type Viewport = {
 
 네이버 클라우드 플랫폼 콘솔의 Maps 애플리케이션에 iOS 번들 ID `ramenroad.ra-ising-app`과 Android 패키지 이름 `com.raisingapp`을 등록해야 한다. 키는 웹의 `VITE_NAVER_MAP_CLIENT_ID`와 같은 것을 쓴다.
 
+## 지도 시트 손잡이 (iOS)
+
+지도 화면의 하단 시트를 손잡이로 끄는 움직임은 iOS 앱이 그린다. WKWebView가 손가락을 따라 옮기는 웹 화면을 60Hz로만 그려서다.
+앱은 끄는 동안 시트를 그림으로 떠서 120Hz로 옮기고, 웹은 시트를 숨겨 뒀다가 앱이 놓은 높이로 다시 그린다.
+
+웹은 시트가 멈춰 있을 때마다 손잡이 자리를 알린다. 시트가 움직이는 중이거나 지도 화면이 다른 화면에 가려지면 `handle: null`을 보낸다.
+
+```ts
+invoke('sheet.handle', {
+  handle: { x, y, width, height } | null,  // 손잡이 자리
+  top: number, bottom: number,             // 시트의 위아래 끝
+  radius: number,                          // 시트 윗모서리 반지름
+  detents: number[],                       // 시트가 멈출 높이(px). 오름차순
+}) // → { ok }
+```
+
+- 앱은 손잡이와 그 위 16pt 안에서 시작한 세로 끌기만 가로챈다. 다른 터치는 웹과 지도로 그대로 간다.
+- 끄는 동안 그림 밑은 시트 바탕색으로 채운다. 위로 늘릴 때 새로 드러나는 리스트는 손을 뗀 뒤에 보인다.
+- 가장 낮은 높이와 가장 높은 높이를 넘겨 끌면 저항이 걸린다. 손을 떼면 그 속도로 160ms 더 간 자리에서 가장 가까운 높이로 스프링을 타고 간다. 처음과 다른 높이에 멈추면 가벼운 햅틱을 울린다.
+
+앱이 웹에서 부르는 함수다. 모두 Promise로 `boolean`을 돌려준다.
+
+| 함수 | 웹이 하는 일 | timeout |
+| --- | --- | --- |
+| `__RAISING_BRIDGE__.sheetDrag('begin', { x, y })` | 그 자리가 손잡이면 시트를 숨긴다. 모달 등이 덮고 있거나 시트가 움직이는 중이면 `false` | 0.3초 |
+| `__RAISING_BRIDGE__.sheetDrag('end', { height })` | 숨긴 채로 `height`에 가장 가까운 높이로 시트를 다시 그린다 | 0.6초 |
+| `__RAISING_BRIDGE__.sheetDrag('show')` | 시트를 다시 보인다. 앱은 그 답을 받고 그림을 걷는다 | 0.4초 |
+
+- 앱은 `begin`이 `false`이거나 늦어도 `show`를 부른다.
+- 웹은 `end` 뒤 1.2초 안에 `show`가 오지 않으면 스스로 시트를 보인다.
+- Android WebView는 웹이 그리는 움직임도 120Hz로 돌아서 웹이 직접 끈다. `sheet.handle`을 `capabilities`에 넣지 않는다.
+
 ## 플랫폼마다 다른 점
 
 | 항목 | iOS | Android |
 | --- | --- | --- |
 | 화면 전환 | 앱이 그린다(`nav.*`) | 웹의 CSS 전환. `nav.*`는 `capabilities`에 없다 |
+| 지도 시트 손잡이 끌기 | 앱이 그린다(`sheet.handle`) | 웹이 끈다. `sheet.handle`은 `capabilities`에 없다 |
 | 뒤로 가기 | 왼쪽 끝 손짓. 웹이 `nav.state`로 허용한다 | 시스템 뒤로 가기 키. 웹이 `back.state`의 `canHandle`을 올린 동안만 `android.backPress`로 넘긴다 |
 | `KEYBOARD`의 `duration` | 키보드 애니메이션 시간 | 항상 0. WebView 높이가 키보드만큼 바로 줄어든다 |
 | `openURLSchemes` | iOS에서 여는 scheme 목록 | Android용 목록(`intent`, `market` 포함) |

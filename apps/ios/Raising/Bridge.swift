@@ -35,6 +35,7 @@ enum Bridge {
         "notification.schedule", "notification.cancel", "notification.list", "tabs.set",
         "nav.slideIn", "nav.slideBack", "nav.swipeBack", "events.tabFocus",
         "map.show", "map.hide", "map.sprites", "map.markers", "map.select", "map.location", "map.camera",
+        "sheet.handle",
     ]
 
     static func event(_ topic: String, _ payload: Any?) -> [String: Any] {

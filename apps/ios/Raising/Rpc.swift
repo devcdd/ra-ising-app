@@ -144,6 +144,11 @@ enum Rpc {
             guard let map = page.map() else { throw BridgeError(.native, "웹뷰가 없습니다") }
             return try map.handle(String(method.dropFirst(4)), params)
 
+        case "sheet.handle":
+            guard let drag = page.sheetDragger() else { throw BridgeError(.native, "웹뷰가 없습니다") }
+            try drag.update(params)
+            return ok
+
         default:
             throw BridgeError(.unsupported, "지원하지 않는 method입니다: \(method)")
         }
