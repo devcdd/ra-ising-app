@@ -299,7 +299,7 @@ type Viewport = {
 
 { event: 'ready', viewport }             // 지도가 떴다
 { event: 'idle', viewport, byUser }      // 카메라가 멈췄다. byUser는 사람이 손으로 옮겼는지
-{ event: 'markerTap', id }
+{ event: 'markerTap', id }               // iOS는 이 이벤트를 보내기 전에 그 마커를 고른 그림으로 바꿔 둔다
 { event: 'tap' }                         // 마커가 아닌 곳을 눌렀다
 { event: 'error', message }
 ```

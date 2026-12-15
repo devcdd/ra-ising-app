@@ -50,6 +50,9 @@ final class NativeMap: NSObject {
     private var captionStyle = CaptionStyle()
     /// 카메라를 마지막으로 움직인 것이 사람의 손짓인지
     private var movedByUser = false
+    /// 직접 알아챈 마커 탭. SDK가 늦게 같은 탭을 알려 오면 버린다
+    private var lastQuickTap: (id: String, time: CFTimeInterval)?
+    private static let quickTapWindow: CFTimeInterval = 0.6
 
     init(webView: WKWebView, emit: @escaping ([String: Any]) -> Void) {
         self.webView = webView
@@ -122,6 +125,11 @@ final class NativeMap: NSObject {
         // JavaScript 지도가 기기 언어와 상관없이 한국어라서 맞춘다.
         mapView.locale = "ko-KR"
         mapView.touchDelegate = self
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleQuickTap(_:)))
+        tap.cancelsTouchesInView = false
+        tap.delaysTouchesEnded = false
+        tap.delegate = self
+        mapView.addGestureRecognizer(tap)
         mapView.addCameraDelegate(delegate: self)
         mapView.addLoadDelegate(delegate: self)
         if let camera, let lat = camera.double("lat"), let lng = camera.double("lng") {
@@ -207,11 +215,31 @@ final class NativeMap: NSObject {
 
     private func makeMarker(id: String) -> NMFMarker {
         let marker = NMFMarker()
+        // 지도의 빈 곳 탭(tap 이벤트)으로 번지지 않게 SDK가 알려 오는 마커 탭은 언제나 받아 둔다.
         marker.touchHandler = { [weak self] _ in
-            self?.emit(["event": "markerTap", "id": id])
+            guard let self else { return true }
+            if let quick = lastQuickTap, quick.id == id, CACurrentMediaTime() - quick.time < Self.quickTapWindow { return true }
+            tapMarker(id)
             return true
         }
         return marker
+    }
+
+    /// SDK는 두 번 탭(확대)이 아닌 것을 확인한 뒤에 마커 탭을 알려 줘서 손을 떼고 한참 뒤에 반응한다.
+    /// 한 번 탭을 직접 받아서 그 자리의 마커를 찾는다
+    @objc private func handleQuickTap(_ recognizer: UITapGestureRecognizer) {
+        guard recognizer.state == .ended, let mapView else { return }
+        let picked = mapView.pickAll(recognizer.location(in: mapView), withTolerance: 0).compactMap { $0 as? NMFMarker }
+        guard let top = picked.max(by: { $0.zIndex < $1.zIndex }),
+              let id = markers.first(where: { $0.value === top })?.key else { return }
+        lastQuickTap = (id, CACurrentMediaTime())
+        tapMarker(id)
+    }
+
+    /// 웹이 선택을 돌려보내기 전에 고른 그림으로 먼저 바꾼다. 웹이 보낼 select는 같은 값이라 그대로 지나간다
+    private func tapMarker(_ id: String) {
+        select(id)
+        emit(["event": "markerTap", "id": id])
     }
 
     private func render(_ id: String) {
@@ -271,6 +299,13 @@ final class NativeMap: NSObject {
     }
 }
 
+extension NativeMap: UIGestureRecognizerDelegate {
+    // SDK의 끌기와 확대 손짓을 막지 않고 같이 받는다.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        true
+    }
+}
+
 extension NativeMap: NMFMapViewCameraDelegate, NMFMapViewTouchDelegate, NMFMapViewLoadDelegate {
     nonisolated func mapViewDidFinishLoadingMap(_ mapView: NMFMapView) {
         MainActor.assumeIsolated { ready(mapView) }
@@ -289,7 +324,11 @@ extension NativeMap: NMFMapViewCameraDelegate, NMFMapViewTouchDelegate, NMFMapVi
     }
 
     nonisolated func mapView(_ mapView: NMFMapView, didTapMap latlng: NMGLatLng, point: CGPoint) {
-        MainActor.assumeIsolated { emit(["event": "tap"]) }
+        MainActor.assumeIsolated {
+            // 직접 알아챈 마커 탭을 SDK는 빈 곳 탭으로 볼 수 있다. 그러면 웹이 고른 것을 풀어 버린다.
+            if let quick = lastQuickTap, CACurrentMediaTime() - quick.time < Self.quickTapWindow { return }
+            emit(["event": "tap"])
+        }
     }
 }
 
