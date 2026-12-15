@@ -1,0 +1,3 @@
+#include "Shared.xcconfig"
+
+RAISING_BASE_URL = https:/$()/ra-ising.com

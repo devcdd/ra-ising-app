@@ -1,0 +1,9 @@
+#include "Shared.xcconfig"
+
+// 맥에서 띄운 raising-client의 pnpm dev를 연다. 시뮬레이터는 localhost가 맥이다.
+// 실제 기기에서는 localhost가 휴대폰 자신이라 맥의 내부 IP(http:/$()/192.168.x.x:5173)를 적는다.
+// 운영 웹을 보려면 https:/$()/ra-ising.com으로 바꾼다.
+RAISING_BASE_URL = http:/$()/localhost:5173
+
+// http 로컬 웹을 열 수 있게 Debug에서만 ATS의 로컬 네트워크 예외를 넣는다.
+INFOPLIST_PREPROCESSOR_DEFINITIONS = RAISING_ALLOWS_LOCAL_NETWORKING
