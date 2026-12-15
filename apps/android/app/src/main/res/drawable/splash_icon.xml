@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 스플래시 아이콘 자리는 정사각형이고 가운데 3분의 2만 보여서, 가로로 긴 그림을 그 안에 들어가게 줄여 놓는다. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="288dp"
+        android:height="288dp">
+        <shape>
+            <solid android:color="@android:color/transparent" />
+        </shape>
+    </item>
+    <item
+        android:width="168dp"
+        android:height="72dp"
+        android:drawable="@drawable/splash_screen"
+        android:gravity="center" />
+</layer-list>

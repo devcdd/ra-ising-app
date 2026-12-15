@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp"
+    android:height="26dp"
+    android:viewportWidth="26"
+    android:viewportHeight="26">
+    <!-- 원본 SVG는 26x27이라 다른 아이콘과 같은 배율로 보이게 반 칸 올려 26x26에 맞춘다. -->
+    <group android:translateY="-0.5">
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M21,9.48675C20.8633,14.0615 15.5695,19.8858 13.6699,21.8327C13.2981,22.2136 12.7025,22.214 12.3305,21.8333C10.4068,19.8643 5,13.9346 5,9.48675C5,4.89081 8.58172,1.5 13,1.5C17.4183,1.5 21,4.89081 21,9.48675ZM10,9.5a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z" />
+    </group>
+</vector>

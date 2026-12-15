@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_background">#FCFCFC</color>
+    <!-- 웹 index.css의 color-orange, color-surface, color-outline-muted, color-disabled 변수와 맞춘다. -->
+    <color name="brand">#FF5E00</color>
+    <color name="tab_bar_surface">#FFFFFF</color>
+    <color name="tab_bar_hairline">#F4F4F5</color>
+    <color name="tab_bar_inactive">#CFCFCF</color>
+</resources>
