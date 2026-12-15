@@ -9,6 +9,7 @@ iOS 앱(`apps/ios`)과 Android 앱(`apps/android`)이 웹(`raising-client`)과 �
 - 탭마다 웹뷰를 하나씩 둔다. 탭 key는 `home`, `map`, `community`, `my`이고 첫 주소는 `/`, `/map`, `/community`, `/mypage`다.
 - 웹뷰는 그 탭을 처음 고를 때 만든다. 한 번 만든 웹뷰는 탭을 옮겨도 다시 읽지 않아서 화면 스택과 스크롤이 남는다.
 - 쿠키와 localStorage는 네 웹뷰가 같이 쓴다.
+- 페이지는 두 손가락으로 확대되지 않는다. 시작 스크립트가 viewport에 `maximum-scale=1.0, user-scalable=no`를 더한다. 웹뷰가 페이지를 확대하면 웹뷰 밑에 깐 네이티브 지도와 웹 화면의 자리가 어긋난다.
 - 웹뷰는 상태 표시줄 밑과 탭바 밑까지 화면 전체에 깔린다. 위아래 여백은 웹이 `SAFE_AREA_INSETS`로 받은 값으로 직접 잡는다.
 - User-Agent 끝에 `RaisingApp/<버전> (ios)` 또는 `RaisingApp/<버전> (android)`가 붙는다. 웹은 `__RAISING_APP__`이 없을 때 이 값으로 앱인지 가린다.
   - iOS는 구글 로그인이 웹뷰를 막지 않게 Safari의 User-Agent를 그대로 쓴다: `Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1 RaisingApp/<버전> (ios)`

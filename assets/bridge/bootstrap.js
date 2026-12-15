@@ -91,4 +91,14 @@
       post(JSON.stringify({ type: 'GEO_CLEAR_WATCH', id: id }));
     };
   }
+
+  // 웹뷰가 두 손가락 손짓으로 페이지를 확대하면 웹뷰 밑에 깔린 네이티브 지도와 웹 화면의 자리가 어긋난다.
+  function lockZoom() {
+    var viewport = document.querySelector('meta[name="viewport"]');
+    if (viewport && viewport.content.indexOf('user-scalable') < 0) {
+      viewport.content += ', maximum-scale=1.0, user-scalable=no';
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', lockZoom);
+  else lockZoom();
 })();
